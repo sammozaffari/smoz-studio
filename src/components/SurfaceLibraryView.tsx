@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Copy, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
   PATTERN_COLLECTION,
   PatternCollectionEntry,
@@ -10,7 +10,7 @@ import { evaluateProceduralPattern } from '../engine/clientPreviewEngine';
 interface Props {
   savedPatterns: SavedPatternItem[];
   onOpenCollectionEntry: (entry: PatternCollectionEntry, targetTab?: 'pattern_designer' | 'image_studio') => void;
-  onOpenSavedPattern: (item: SavedPatternItem) => void;
+  onOpenSavedPattern: (item: SavedPatternItem, targetTab?: 'pattern_designer' | 'image_studio') => void;
   onDuplicateSavedPattern: (item: SavedPatternItem, e: React.MouseEvent) => void;
   onDeleteSavedPattern: (id: string, e: React.MouseEvent) => void;
   onStartBlankDraft: () => void;
@@ -296,6 +296,24 @@ export const SurfaceLibraryView: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* First-Time User 3-Step Workflow Guide */}
+      <div className="smoz-workflow-strip">
+        <div className="smoz-step-chip">
+          <span className="smoz-step-num">01</span>
+          <span>Pick or paint a pattern</span>
+        </div>
+        <ArrowRight size={13} className="smoz-step-arrow" />
+        <div className="smoz-step-chip">
+          <span className="smoz-step-num">02</span>
+          <span>Apply to any 3D shape or STL</span>
+        </div>
+        <ArrowRight size={13} className="smoz-step-arrow" />
+        <div className="smoz-step-chip">
+          <span className="smoz-step-num">03</span>
+          <span>Test on Swatch bench &amp; export .3MF for Bambu</span>
+        </div>
+      </div>
+
       {/* Start a pattern */}
       <section className="smoz-section">
         <h2 className="smoz-h2">Start a pattern</h2>
@@ -381,6 +399,26 @@ export const SurfaceLibraryView: React.FC<Props> = ({
                       <Trash2 size={12} />
                     </button>
                   </div>
+                </div>
+                <div className="smoz-card-quickrow">
+                  <button
+                    className="smoz-card-qbtn"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenSavedPattern(item, 'pattern_designer');
+                    }}
+                  >
+                    Edit pattern
+                  </button>
+                  <button
+                    className="smoz-card-qbtn primary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenSavedPattern(item, 'image_studio');
+                    }}
+                  >
+                    Apply to shape →
+                  </button>
                 </div>
               </div>
             ))}

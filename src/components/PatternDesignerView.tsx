@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Box,
   Check,
   Download,
   ExternalLink,
@@ -39,6 +41,8 @@ interface Props {
   lastResult: ExportResult | null;
   exportError: string | null;
   onBackToLibrary: () => void;
+  onApplyToShapeStudio: () => void;
+  onOpenSwatchBench: () => void;
   onUpdateConfig: (updater: (prev: StudioConfig) => StudioConfig) => void;
   onSavePattern: (asCopy?: boolean) => void;
   onExportDownload: () => void;
@@ -82,6 +86,8 @@ export const PatternDesignerView: React.FC<Props> = ({
   lastResult,
   exportError,
   onBackToLibrary,
+  onApplyToShapeStudio,
+  onOpenSwatchBench,
   onUpdateConfig,
   onSavePattern,
   onExportDownload,
@@ -419,18 +425,48 @@ export const PatternDesignerView: React.FC<Props> = ({
             <span>Send to Bambu</span>
           </button>
           <button
-            className="smoz-btn smoz-btn-black"
+            className="smoz-btn"
             onClick={() => {
               onSavePattern(false);
               setJustSaved(true);
-              setTimeout(() => setJustSaved(false), 1500);
             }}
           >
             <Save size={13} />
             <span>{justSaved ? 'Saved' : 'Save pattern'}</span>
           </button>
+          <button
+            className="smoz-btn smoz-btn-black"
+            onClick={() => {
+              onSavePattern(false);
+              onApplyToShapeStudio();
+            }}
+            title="Save this pattern and wrap it onto any custom vase, lamp, or imported 3D shape"
+          >
+            <span>Apply to 3D shape</span>
+            <ArrowRight size={13} />
+          </button>
         </div>
       </div>
+
+      {justSaved && (
+        <div className="smoz-saved-toast">
+          <span>
+            <Check size={13} /> Saved <strong>{draft.name || 'pattern'}</strong> to your library.
+            What next?
+          </span>
+          <div className="smoz-toast-actions">
+            <button className="smoz-btn smoz-btn-black smoz-btn-sm" onClick={onApplyToShapeStudio}>
+              Apply to custom 3D shape <ArrowRight size={12} />
+            </button>
+            <button className="smoz-btn smoz-btn-sm" onClick={onOpenSwatchBench}>
+              <Box size={12} /> Print test cube
+            </button>
+            <button className="smoz-icon-btn" onClick={() => setJustSaved(false)}>
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {exportError && <div className="te-alert-error smoz-banner">{exportError}</div>}
       {lastResult && (

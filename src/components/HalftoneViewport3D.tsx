@@ -28,6 +28,8 @@ export const HalftoneViewport3D: React.FC<Props> = ({
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cadCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const scrubTrackRef = useRef<HTMLDivElement | null>(null);
+  const draggingScrubRef = useRef<boolean>(false);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const plateMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
   const plateGroupRef = useRef<THREE.Group | null>(null);
@@ -457,6 +459,25 @@ export const HalftoneViewport3D: React.FC<Props> = ({
   const currentLayerNum = Math.max(1, Math.round(stats.trueLayerCount * cutaway));
   const currentZMm = (currentLayerNum * config.printer.layer_height_mm).toFixed(1);
 
+  const updateCutawayFromClientY = (clientY: number) => {
+    const track = scrubTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const ratio = (rect.bottom - clientY) / Math.max(1, rect.height);
+    const clamped = Math.max(0.02, Math.min(1.0, ratio));
+    setCutaway(clamped);
+  };
+
+  const stepLayerBy = (deltaLayers: number) => {
+    const nextLayer = Math.max(
+      1,
+      Math.min(stats.trueLayerCount, currentLayerNum + deltaLayers)
+    );
+    setCutaway(Math.max(0.02, Math.min(1.0, nextLayer / Math.max(1, stats.trueLayerCount))));
+  };
+
+  const scrubPct = Math.max(0, Math.min(100, ((cutaway - 0.02) / 0.98) * 100));
+
   const isMono =
     config.ams.filaments.length <= 1 || config.ams.palette_mode === 'monochrome';
 
@@ -544,21 +565,59 @@ export const HalftoneViewport3D: React.FC<Props> = ({
 
       {viewMode === 'top_cad' && <canvas ref={cadCanvasRef} className="te-cad-canvas" />}
 
-      {/* Vertical Layer Scrubber (controls both 3D cutaway AND Top Slice CAD layer) */}
-      <div className="te-scrubber" title="Scrub print layers">
+      {/* Custom Pointer-Driven Vertical Layer Scrubber (works reliably on all browsers) */}
+      <div className="te-scrubber" title="Drag or step layer-by-layer (controls 3D cutaway & Top Slice CAD)">
         <span className="te-scrub-top">L{currentLayerNum}</span>
         <span className="te-scrub-sub">{currentZMm}</span>
-        <div className="te-scrub-track">
-          <input
-            type="range"
-            min={0.05}
-            max={1.0}
-            step={0.005}
-            value={cutaway}
-            onChange={(e) => setCutaway(Number(e.target.value))}
-            className="te-vertical-range"
-          />
+        <button
+          className="te-scrub-step"
+          onClick={() => stepLayerBy(1)}
+          title="Next layer (+1)"
+          aria-label="Next layer"
+        >
+          ▲
+        </button>
+        <div
+          ref={scrubTrackRef}
+          className="te-scrub-track"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            draggingScrubRef.current = true;
+            updateCutawayFromClientY(e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (!draggingScrubRef.current) return;
+            updateCutawayFromClientY(e.clientY);
+          }}
+          onPointerUp={(e) => {
+            draggingScrubRef.current = false;
+            try {
+              e.currentTarget.releasePointerCapture(e.pointerId);
+            } catch {
+              // ignore
+            }
+          }}
+          onPointerCancel={() => {
+            draggingScrubRef.current = false;
+          }}
+          onWheel={(e) => {
+            e.preventDefault();
+            stepLayerBy(e.deltaY < 0 ? 5 : -5);
+          }}
+        >
+          <div className="te-scrub-rail" />
+          <div className="te-scrub-fill" style={{ height: `${scrubPct}%` }} />
+          <div className="te-scrub-thumb" style={{ bottom: `${scrubPct}%` }} />
         </div>
+        <button
+          className="te-scrub-step"
+          onClick={() => stepLayerBy(-1)}
+          title="Previous layer (-1)"
+          aria-label="Previous layer"
+        >
+          ▼
+        </button>
         <span className="te-scrub-sub">/{stats.trueLayerCount}</span>
       </div>
 

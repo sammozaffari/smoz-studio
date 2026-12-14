@@ -841,6 +841,34 @@ input[type='range']:active::-webkit-slider-thumb {
   color: var(--ink-muted);
 }
 
+.te-scrub-step {
+  width: 24px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1px solid var(--line);
+  background: var(--module);
+  color: var(--ink-mid);
+  border-radius: 2px;
+  font-size: 8px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.te-scrub-step:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.te-stage.is-dark .te-scrub-step {
+  background: #222220;
+  border-color: #3a3935;
+  color: #cccac2;
+}
+
 .te-scrub-track {
   flex: 1;
   width: 100%;
@@ -848,30 +876,51 @@ input[type='range']:active::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 6px 0;
+  margin: 7px 0;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
 }
 
-.te-scrub-track::before {
-  content: '';
+.te-scrub-rail {
   position: absolute;
-  top: 4%;
-  bottom: 4%;
+  top: 0;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 2px;
-  background: var(--line-strong);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--line);
   pointer-events: none;
 }
 
-.te-vertical-range {
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 16px !important;
-  height: 94%;
-  background: transparent !important;
-  position: relative;
-  z-index: 1;
-  cursor: ns-resize;
+.te-scrub-fill {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--te-orange);
+  pointer-events: none;
+}
+
+.te-scrub-thumb {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, 50%);
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--ink);
+  border: 1.5px solid var(--module);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.te-stage.is-dark .te-scrub-thumb {
+  background: #ffffff;
+  border-color: #141413;
 }
 
 /* Bottom Stage Readout */
@@ -2991,4 +3040,251 @@ input[type='range']:active::-webkit-slider-thumb {
   flex-direction: column;
   gap: 14px;
   background: #ffffff;
+}
+
+
+/* === Smoz Studio UX Polish: Printer Selector, Workflow Strip, Save->Apply Toast, 3-Way Pattern Switch === */
+
+.smoz-printer-card {
+  border: 1px solid #d4d4ce;
+  border-radius: 3px;
+  background: #f7f7f4;
+  padding: 9px 10px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.smoz-printer-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.smoz-printer-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #6b6b66;
+}
+
+.smoz-fit-pill {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+
+.smoz-fit-pill.ok {
+  background: #e2f2e7;
+  color: #146a34;
+}
+
+.smoz-fit-pill.warn {
+  background: #fde8e6;
+  color: #a6241b;
+}
+
+.smoz-printer-select {
+  width: 100%;
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #bdbdb6;
+  border-radius: 2px;
+  padding: 5px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+}
+
+.smoz-printer-select:focus {
+  border-color: #000000;
+}
+
+.smoz-printer-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: #777771;
+}
+
+.smoz-printer-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.smoz-printer-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  display: inline-block;
+}
+
+.smoz-nav-step {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--te-orange);
+  min-width: 16px;
+}
+
+.smoz-nav-item.active .smoz-nav-step {
+  color: #ff6b2b;
+}
+
+.smoz-nav-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.smoz-nav-text strong {
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.15;
+}
+
+.smoz-nav-text span {
+  font-size: 10px;
+  opacity: 0.65;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* First-Time User 3-Step Strip */
+.smoz-workflow-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #f7f7f4;
+  border: 1px solid #e2e2dc;
+  border-radius: 2px;
+  flex-wrap: wrap;
+}
+
+.smoz-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #141413;
+}
+
+.smoz-step-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  background: #000000;
+  color: #ffffff;
+  padding: 2px 5px;
+  border-radius: 2px;
+}
+
+.smoz-step-arrow {
+  color: #969690;
+}
+
+/* Saved Pattern Quick-Apply Buttons on Surface Library Cards */
+.smoz-card-quickrow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid #eeeee9;
+}
+
+.smoz-card-qbtn {
+  padding: 5px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid #d4d4ce;
+  border-radius: 2px;
+  background: #ffffff;
+  color: #141413;
+  cursor: pointer;
+}
+
+.smoz-card-qbtn:hover {
+  border-color: #000000;
+}
+
+.smoz-card-qbtn.primary {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff;
+}
+
+/* Pattern Saved -> Next Step Confirmation Banner */
+.smoz-saved-toast {
+  background: #eef7f1;
+  border: 1px solid #9bd0ae;
+  color: #114d27;
+  padding: 9px 14px;
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+.smoz-saved-toast > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smoz-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.smoz-btn-sm {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+/* Active Surface Pill in Shape Studio */
+.te-active-surface-pill {
+  background: #ffffff;
+  border: 1px solid #d4d4ce;
+  border-radius: 3px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.te-active-surface-pill > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.te-active-surface-pill strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: #000000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.te-seg-3 {
+  grid-template-columns: repeat(3, 1fr);
 }

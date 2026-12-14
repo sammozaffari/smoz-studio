@@ -19,6 +19,7 @@ import {
   PROCEDURAL_PATTERNS,
   ProceduralConfig,
   ProceduralPatternId,
+  SavedPatternItem,
   ShapeConfig,
   UvProjection,
 } from '../types';
@@ -31,12 +32,15 @@ import {
 interface Props {
   shape: ShapeConfig;
   mapping: MappingConfig;
+  savedPatterns: SavedPatternItem[];
   userArtworks: ArtworkItem[];
   importedMesh: ImportedMeshData | null;
   uploadingMesh: boolean;
   isTestCubeMode: boolean;
   onChangeShape: (patch: Partial<ShapeConfig>) => void;
   onChangeMapping: (patch: Partial<MappingConfig>) => void;
+  onApplySavedPatternToShape: (item: SavedPatternItem) => void;
+  onOpenPatternDesigner: () => void;
   onAddUserArtwork: (item: ArtworkItem) => void;
   onRemoveUserArtwork: (id: string) => void;
   onUploadMeshFile: (file: File) => void;
@@ -68,12 +72,15 @@ const POLYGON_OPTIONS: { sides: number; label: string }[] = [
 export const ProfileAndUvPanel: React.FC<Props> = ({
   shape,
   mapping,
+  savedPatterns,
   userArtworks,
   importedMesh,
   uploadingMesh,
   isTestCubeMode,
   onChangeShape,
   onChangeMapping,
+  onApplySavedPatternToShape,
+  onOpenPatternDesigner,
   onAddUserArtwork,
   onRemoveUserArtwork,
   onUploadMeshFile,
@@ -451,13 +458,34 @@ export const ProfileAndUvPanel: React.FC<Props> = ({
           <span className="te-idx">02</span>
           <span>Pattern</span>
           <span className="te-tab-pill">
-            {mapping.pattern_source === 'procedural' ? 'GEN' : 'IMG'}
+            {mapping.pattern_source === 'draft'
+              ? 'WEAVE'
+              : mapping.pattern_source === 'procedural'
+              ? 'GEN'
+              : 'IMG'}
           </span>
         </button>
       </div>
 
       {activeTab === 'shape' ? (
         <div className="te-rail-scroll">
+          {/* Active Surface Banner so user always knows what pattern is wrapped on the 3D shape */}
+          <div className="te-active-surface-pill">
+            <div>
+              <span className="te-mono-xs">active surface</span>
+              <strong>
+                {mapping.pattern_source === 'draft'
+                  ? `${mapping.draft.name} (Weave)`
+                  : mapping.pattern_source === 'procedural'
+                  ? `${mapping.procedural.pattern_id.replace('_', ' ')} (Relief)`
+                  : mapping.image_name || 'Photo'}
+              </strong>
+            </div>
+            <button className="te-text-btn" onClick={() => setActiveTab('pattern')}>
+              change →
+            </button>
+          </div>
+
           {/* Calibration Test Cube Quick-Switch Banner */}
           <button
             className={`te-testcube-bar ${isTestCubeMode ? 'active' : ''}`}
@@ -886,23 +914,106 @@ export const ProfileAndUvPanel: React.FC<Props> = ({
                 <Shuffle size={11} /> surprise me
               </button>
             </div>
-            <div className="te-seg">
+            <div className="te-seg te-seg-3">
+              <button
+                className={mapping.pattern_source === 'draft' ? 'active' : ''}
+                onClick={() => onChangeMapping({ pattern_source: 'draft' })}
+              >
+                My Patterns
+              </button>
               <button
                 className={mapping.pattern_source === 'image' ? 'active' : ''}
                 onClick={() => onChangeMapping({ pattern_source: 'image' })}
               >
-                Image / Photo
+                Photo
               </button>
               <button
                 className={mapping.pattern_source === 'procedural' ? 'active' : ''}
                 onClick={() => onChangeMapping({ pattern_source: 'procedural' })}
               >
-                Procedural Relief
+                Relief
               </button>
             </div>
           </div>
 
-          {mapping.pattern_source === 'procedural' ? (
+          {mapping.pattern_source === 'draft' ? (
+            <>
+              <div className="te-module">
+                <div className="te-module-head">
+                  <span>Saved &amp; Weave Patterns</span>
+                  <button className="te-text-btn" onClick={onOpenPatternDesigner}>
+                    edit in designer →
+                  </button>
+                </div>
+                <div className="te-artwork-list">
+                  {savedPatterns.map((sp) => {
+                    const isActive =
+                      mapping.pattern_source === 'draft' &&
+                      mapping.draft.name === sp.name;
+                    return (
+                      <div
+                        key={sp.id}
+                        className={`te-artwork-row ${isActive ? 'selected' : ''}`}
+                        onClick={() => onApplySavedPatternToShape(sp)}
+                      >
+                        <div className="te-art-dot" />
+                        <div className="te-art-text">
+                          <span className="te-art-name">{sp.name}</span>
+                          <span className="te-art-tag">{sp.subtitle}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="te-slider-row">
+                  <div className="te-slider-top">
+                    <span>Repeats Around Shape</span>
+                    <span className="te-val">{mapping.draft.repeats_per_face}×</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    step={1}
+                    value={mapping.draft.repeats_per_face}
+                    onChange={(e) =>
+                      onChangeMapping({
+                        pattern_source: 'draft',
+                        draft: {
+                          ...mapping.draft,
+                          repeats_per_face: Number(e.target.value),
+                        },
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="te-slider-row">
+                  <div className="te-slider-top">
+                    <span>Layers per Course</span>
+                    <span className="te-val">{mapping.draft.layers_per_course}×</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={12}
+                    step={1}
+                    value={mapping.draft.layers_per_course}
+                    onChange={(e) =>
+                      onChangeMapping({
+                        pattern_source: 'draft',
+                        draft: {
+                          ...mapping.draft,
+                          layers_per_course: Number(e.target.value),
+                        },
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            </>
+          ) : mapping.pattern_source === 'procedural' ? (
             <>
               {/* 9 Procedural Knit / Weave / Architectural Patterns */}
               <div className="te-module">

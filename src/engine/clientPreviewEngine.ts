@@ -615,7 +615,9 @@ function computeGridLockedLayerDelta(
   reliefDepth: number,
   isMonochrome: boolean,
   outDelta: Float32Array,
-  outTangentTilt: Float32Array
+  outTangentTilt: Float32Array,
+  slopeMag = 0,
+  cellArcWidthMm = 2.0
 ): void {
   outTangentTilt.fill(0);
 
@@ -783,7 +785,20 @@ function computeGridLockedLayerDelta(
   }
 
   // TYPE 1: TWO-TRACK CONCENTRIC SMOOTH WEAVE
-  const tuckSpan = reliefDepth * 1.15;
+  // Remove unprintable sub-nozzle 1-column isolated flecks on narrow collars/tips
+  if (cellArcWidthMm < 1.35 && K >= 16) {
+    const cleaned = new Uint8Array(cellIsOn);
+    for (let k = 0; k < K; k++) {
+      const prev = cellIsOn[(k - 1 + K) % K];
+      const next = cellIsOn[(k + 1) % K];
+      if (cellIsOn[k] === 1 && prev === 0 && next === 0) cleaned[k] = 0;
+      else if (cellIsOn[k] === 0 && prev === 1 && next === 1) cleaned[k] = 1;
+    }
+    cellIsOn.set(cleaned);
+  }
+
+  const slopeScale = 1.0 / Math.sqrt(1.0 + slopeMag * slopeMag * 0.65);
+  const tuckSpan = reliefDepth * 1.15 * slopeScale;
   for (let k = 0; k < K; k++) {
     const on = cellIsOn[k] === 1;
     const prevOn = cellIsOn[(k - 1 + K) % K] === 1;
@@ -1150,6 +1165,19 @@ export function buildPhysicalHalftonePreviewGeometry(
     const cycleP = Math.min(nCycles - 1, Math.floor(adjL / nFil));
     const filCol = filRgbs[filIdx];
 
+    const rProf = !useImported
+      ? evaluateProfileRadius(shape.profile_points, zNorm) * maxRadiusMm
+      : approxMaxR;
+    let drDz = 0;
+    if (!useImported) {
+      const eps = 0.012;
+      const rUp = evaluateProfileRadius(shape.profile_points, Math.min(1, zNorm + eps)) * maxRadiusMm;
+      const rDn = evaluateProfileRadius(shape.profile_points, Math.max(0, zNorm - eps)) * maxRadiusMm;
+      drDz = (rUp - rDn) / Math.max(0.5, Math.min(1, zNorm + eps) * heightMm - Math.max(0, zNorm - eps) * heightMm);
+    }
+    const slopeMag = Math.abs(drDz);
+    const cellArcWidthMm = (2 * Math.PI * Math.max(4, rProf)) / Math.max(1, effectiveK);
+
     if (L < baseSolidPreview) {
       layerDelta.fill(0);
       layerTilt.fill(0);
@@ -1169,7 +1197,9 @@ export function buildPhysicalHalftonePreviewGeometry(
         reliefDepth,
         isMono,
         layerDelta,
-        layerTilt
+        layerTilt,
+        slopeMag,
+        cellArcWidthMm
       );
     }
 
@@ -1182,9 +1212,6 @@ export function buildPhysicalHalftonePreviewGeometry(
       );
       impSlice = sArr[sIdx];
     }
-    const rProf = !useImported
-      ? evaluateProfileRadius(shape.profile_points, zNorm) * maxRadiusMm
-      : approxMaxR;
     const twistRad = zNorm * ((shape.twist_deg || 0) * Math.PI) / 180;
 
     const layerBaseVert = L * vertsPerLayer;
@@ -1243,21 +1270,29 @@ export function buildPhysicalHalftonePreviewGeometry(
           )
         : Math.max(0, Math.min(1, 1.0 + dN / Math.max(1e-4, reliefDepth * 1.15)));
 
-      const halfH = isMono
+      const slopeBlend = Math.min(1, slopeMag / 0.45);
+      const rawHalfH = isMono
         ? stepMm * 0.52
         : halftone.style === 'beaded_dots' || halftone.style === 'knit_beads'
         ? stepMm * (0.28 + 0.70 * prom)
         : stepMm * (0.25 + 0.56 * prom);
+      const halfH = rawHalfH * (1 - slopeBlend) + stepMm * 0.52 * slopeBlend;
       const lipTuck =
-        halftone.style === 'beaded_dots' || halftone.style === 'knit_beads'
+        (halftone.style === 'beaded_dots' || halftone.style === 'knit_beads'
           ? 0.16 * prom + 0.04
-          : 0.09;
-      const dVis = dN * visualScale;
+          : 0.09) *
+        (1 - 0.55 * slopeBlend);
+      const effVisScale = visualScale * (1 - slopeBlend) + 1.0 * slopeBlend;
+      const dVis = dN * effVisScale;
 
       const eqX = bx + nx * dVis;
       const eqY = by + (ny / Math.max(1, aspectX * 0.5 + 0.5)) * dVis;
-      const lipX = bx + nx * (dVis - lipTuck);
-      const lipY = by + (ny / Math.max(1, aspectX * 0.5 + 0.5)) * (dVis - lipTuck);
+      const drBot = -halfH * drDz * 0.92;
+      const drTop = halfH * drDz * 0.92;
+      const botLipX = bx + nx * (dVis - lipTuck + drBot);
+      const botLipY = by + (ny / Math.max(1, aspectX * 0.5 + 0.5)) * (dVis - lipTuck + drBot);
+      const topLipX = bx + nx * (dVis - lipTuck + drTop);
+      const topLipY = by + (ny / Math.max(1, aspectX * 0.5 + 0.5)) * (dVis - lipTuck + drTop);
 
       if (Math.abs(eqX) > maxAbsX) maxAbsX = Math.abs(eqX);
       if (Math.abs(eqY) > maxAbsY) maxAbsY = Math.abs(eqY);
@@ -1270,9 +1305,9 @@ export function buildPhysicalHalftonePreviewGeometry(
       const cb = filCol[2] * cavityAo;
 
       const i0 = (layerBaseVert + j) * 3;
-      positions[i0] = lipX;
+      positions[i0] = botLipX;
       positions[i0 + 1] = zCenter - halfH;
-      positions[i0 + 2] = -lipY;
+      positions[i0 + 2] = -botLipY;
       normals[i0] = outNx * 0.65;
       normals[i0 + 1] = -0.76;
       normals[i0 + 2] = -outNy * 0.65;
@@ -1292,9 +1327,9 @@ export function buildPhysicalHalftonePreviewGeometry(
       colors[i1 + 2] = cb;
 
       const i2 = (layerBaseVert + 2 * M + j) * 3;
-      positions[i2] = lipX;
+      positions[i2] = topLipX;
       positions[i2 + 1] = zCenter + halfH;
-      positions[i2 + 2] = -lipY;
+      positions[i2 + 2] = -topLipY;
       normals[i2] = outNx * 0.65;
       normals[i2 + 1] = 0.76;
       normals[i2 + 2] = -outNy * 0.65;
@@ -1732,6 +1767,21 @@ export function generateClientLayerParts(
     if (prevFilIdx >= 0 && filIdx !== prevFilIdx) swaps++;
     prevFilIdx = filIdx;
 
+    const rProfExport = !useImported
+      ? evaluateProfileRadius(shape.profile_points, zNorm) * maxRadiusMm
+      : approxMaxR;
+    let slopeMagExport = 0;
+    if (!useImported) {
+      const eps = 0.012;
+      const rUp = evaluateProfileRadius(shape.profile_points, Math.min(1, zNorm + eps)) * maxRadiusMm;
+      const rDn = evaluateProfileRadius(shape.profile_points, Math.max(0, zNorm - eps)) * maxRadiusMm;
+      slopeMagExport = Math.abs(
+        (rUp - rDn) /
+          Math.max(0.5, (Math.min(1, zNorm + eps) - Math.max(0, zNorm - eps)) * actualHeight)
+      );
+    }
+    const cellArcExport = (2 * Math.PI * Math.max(4, rProfExport)) / Math.max(1, effectiveK);
+
     const cycleP = Math.min(nCycles - 1, Math.floor(adjL / nFil));
     if (L < baseSolid) {
       layerDelta.fill(0);
@@ -1751,7 +1801,9 @@ export function generateClientLayerParts(
         reliefDepth,
         isMono,
         layerDelta,
-        layerTilt
+        layerTilt,
+        slopeMagExport,
+        cellArcExport
       );
     }
 

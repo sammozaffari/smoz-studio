@@ -10,6 +10,7 @@ import {
 import {
   AMS_PALETTE_PRESETS,
   AmsConfig,
+  BAMBU_PRINTER_VOLUMES,
   ExportResult,
   HalftoneConfig,
   ImportedMeshData,
@@ -262,15 +263,36 @@ export const App: React.FC = () => {
     []
   );
 
-  const handleOpenSavedPattern = useCallback((item: SavedPatternItem) => {
-    setLastResult(null);
-    setExportError(null);
-    setIsTestCubeMode(false);
-    const hydrated = hydrateConfig(JSON.parse(JSON.stringify(item.config)));
-    setConfig(hydrated);
-    setActiveNav(
-      hydrated.mapping.pattern_source === 'draft' ? 'pattern_designer' : 'image_studio'
-    );
+  const handleOpenSavedPattern = useCallback(
+    (item: SavedPatternItem, targetTab?: 'pattern_designer' | 'image_studio') => {
+      setLastResult(null);
+      setExportError(null);
+      setIsTestCubeMode(false);
+      const hydrated = hydrateConfig(JSON.parse(JSON.stringify(item.config)));
+      setConfig(hydrated);
+      if (targetTab) {
+        setActiveNav(targetTab);
+      } else {
+        setActiveNav(
+          hydrated.mapping.pattern_source === 'draft' ? 'pattern_designer' : 'image_studio'
+        );
+      }
+    },
+    []
+  );
+
+  /**
+   * Apply a saved pattern's weave/photo/colors onto the CURRENT 3D shape
+   * without resetting the user's custom vase/lamp/imported STL dimensions!
+   */
+  const handleApplySavedPatternToCurrentShape = useCallback((item: SavedPatternItem) => {
+    const src = hydrateConfig(JSON.parse(JSON.stringify(item.config)));
+    setConfig((prev) => ({
+      ...prev,
+      job_name: `smoz_${item.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${prev.shape.preset}`,
+      mapping: src.mapping,
+      ams: src.ams,
+    }));
   }, []);
 
   const handleSavePattern = useCallback(
@@ -643,18 +665,68 @@ export const App: React.FC = () => {
     }
   };
 
-  const NAV_ITEMS: { id: StudioNavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'surface_library', label: 'Surface library', icon: <Layers size={15} /> },
-    { id: 'pattern_designer', label: 'Pattern designer', icon: <Grid size={15} /> },
-    { id: 'image_studio', label: 'Photo & shape', icon: <ImageIcon size={15} /> },
-    { id: 'filament_library', label: 'Filament library', icon: <Palette size={15} /> },
-    { id: 'swatch_bench', label: 'Swatch bench', icon: <Box size={15} /> },
-    { id: 'print_preferences', label: 'Print preferences', icon: <Sliders size={15} /> },
+  const NAV_ITEMS: {
+    id: StudioNavTab;
+    step: string;
+    label: string;
+    sub: string;
+    icon: React.ReactNode;
+  }[] = [
+    {
+      id: 'surface_library',
+      step: '01',
+      label: 'Surface library',
+      sub: 'Pick or start pattern',
+      icon: <Layers size={14} />,
+    },
+    {
+      id: 'pattern_designer',
+      step: '02',
+      label: 'Pattern designer',
+      sub: 'Paint weave & lines',
+      icon: <Grid size={14} />,
+    },
+    {
+      id: 'image_studio',
+      step: '03',
+      label: 'Shape & apply',
+      sub: 'Wrap onto 3D form / STL',
+      icon: <ImageIcon size={14} />,
+    },
+    {
+      id: 'swatch_bench',
+      step: '04',
+      label: 'Swatch bench',
+      sub: 'Fast test cube / tile',
+      icon: <Box size={14} />,
+    },
+    {
+      id: 'filament_library',
+      step: '05',
+      label: 'Filament library',
+      sub: '55 official Bambu spools',
+      icon: <Palette size={14} />,
+    },
+    {
+      id: 'print_preferences',
+      step: '06',
+      label: 'Print settings',
+      sub: 'Nozzle & prime tower',
+      icon: <Sliders size={14} />,
+    },
   ];
+
+  const activeVolume =
+    BAMBU_PRINTER_VOLUMES.find((v) => v.model === config.printer.printer_model) ||
+    BAMBU_PRINTER_VOLUMES[0];
+  const activeFitsPlate =
+    envelopeDimsMm.width <= activeVolume.x_mm - 2 &&
+    envelopeDimsMm.depth <= activeVolume.y_mm - 2 &&
+    envelopeDimsMm.height <= activeVolume.z_mm - 2;
 
   return (
     <div className="smoz-shell">
-      {/* Persistent Swiss Left Sidebar (matching Lab Studio) */}
+      {/* Persistent Swiss Left Sidebar with Always-Visible Printer Selector */}
       <aside className="smoz-sidebar">
         <div
           className="smoz-brand"
@@ -662,6 +734,38 @@ export const App: React.FC = () => {
           title="Smoz Studio"
         >
           smoz studio
+        </div>
+
+        {/* Always-Visible Select Printer Module */}
+        <div className="smoz-printer-card">
+          <div className="smoz-printer-card-top">
+            <span className="smoz-printer-label">PRINTER</span>
+            <span className={`smoz-fit-pill ${activeFitsPlate ? 'ok' : 'warn'}`}>
+              {activeFitsPlate ? 'FITS' : 'TOO BIG'}
+            </span>
+          </div>
+          <select
+            className="smoz-printer-select"
+            value={config.printer.printer_model}
+            onChange={(e) => updatePrinter({ printer_model: e.target.value })}
+            aria-label="Select Bambu Lab Printer"
+          >
+            {BAMBU_PRINTER_VOLUMES.map((v) => (
+              <option key={v.model} value={v.model}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+          <div className="smoz-printer-meta">
+            <span>
+              {config.printer.nozzle_mm}mm · {config.printer.layer_height_mm.toFixed(2)}mm
+            </span>
+            <div className="smoz-printer-dots" title="Active AMS spools">
+              {config.ams.filaments.map((f) => (
+                <i key={f.slot} style={{ backgroundColor: f.hex }} />
+              ))}
+            </div>
+          </div>
         </div>
 
         <nav className="smoz-nav">
@@ -673,14 +777,16 @@ export const App: React.FC = () => {
                 if (item.id === 'pattern_designer' && config.mapping.pattern_source !== 'draft') {
                   updateMapping({ pattern_source: 'draft' });
                 }
-                if (item.id === 'image_studio' && config.mapping.pattern_source === 'draft') {
-                  updateMapping({ pattern_source: 'image' });
-                }
+                // NOTE: Do NOT wipe pattern_source when entering Shape & Apply!
+                // Keep painted/saved weave patterns live on the 3D shape!
                 setActiveNav(item.id);
               }}
             >
-              {item.icon}
-              <span>{item.label}</span>
+              <span className="smoz-nav-step">{item.step}</span>
+              <div className="smoz-nav-text">
+                <strong>{item.label}</strong>
+                <span>{item.sub}</span>
+              </div>
             </button>
           ))}
         </nav>
@@ -719,6 +825,8 @@ export const App: React.FC = () => {
             lastResult={lastResult}
             exportError={exportError}
             onBackToLibrary={() => setActiveNav('surface_library')}
+            onApplyToShapeStudio={() => setActiveNav('image_studio')}
+            onOpenSwatchBench={() => setActiveNav('swatch_bench')}
             onUpdateConfig={setConfig}
             onSavePattern={handleSavePattern}
             onExportDownload={() => runExportForConfig(config, 'download')}
@@ -736,12 +844,18 @@ export const App: React.FC = () => {
               <ProfileAndUvPanel
                 shape={config.shape}
                 mapping={config.mapping}
+                savedPatterns={savedPatterns}
                 userArtworks={userArtworks}
                 importedMesh={importedMesh}
                 uploadingMesh={uploadingMesh}
                 isTestCubeMode={isTestCubeMode}
                 onChangeShape={updateShape}
                 onChangeMapping={updateMapping}
+                onApplySavedPatternToShape={handleApplySavedPatternToCurrentShape}
+                onOpenPatternDesigner={() => {
+                  updateMapping({ pattern_source: 'draft' });
+                  setActiveNav('pattern_designer');
+                }}
                 onAddUserArtwork={(item) =>
                   setUserArtworks((prev) => [item, ...prev.slice(0, 9)])
                 }

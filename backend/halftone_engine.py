@@ -401,6 +401,8 @@ def build_grid_locked_layer_displacement(
     sub_per_col: int,
     halftone_cfg: dict,
     is_monochrome: bool = False,
+    slope_mag: float = 0.0,
+    cell_arc_width_mm: float = 2.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     Constructs exact M = K * sub_per_col radial displacements for:
@@ -525,7 +527,15 @@ def build_grid_locked_layer_displacement(
         return delta_flat.astype(np.float32), flow_flat.astype(np.float32)
 
     # TYPE 1: TWO-TRACK CONCENTRIC SMOOTH WEAVE
-    tuck_span = depth * 1.15
+    if cell_arc_width_mm < 1.35 and K >= 16:
+        prev_c = np.roll(cell_is_on, 1)
+        next_c = np.roll(cell_is_on, -1)
+        iso_on = cell_is_on & (~prev_c) & (~next_c)
+        iso_off = (~cell_is_on) & prev_c & next_c
+        cell_is_on = np.where(iso_on, False, np.where(iso_off, True, cell_is_on))
+
+    slope_scale = 1.0 / math.sqrt(1.0 + slope_mag * slope_mag * 0.65)
+    tuck_span = depth * 1.15 * slope_scale
     grid_delta = np.repeat(
         np.where(cell_is_on, 0.0, -tuck_span)[:, None], S, axis=1
     ).astype(np.float32)
@@ -964,6 +974,7 @@ def generate_halftone_3d_model(
     outer_r = r_base.copy()
     flow_grid = np.ones((n_layers, M), dtype=np.float32)
 
+    dr_dz_all = np.abs(np.gradient(r_profile, max(1e-4, layer_h)))
     for L in range(n_layers):
         if L < base_solid_layers:
             layer_fil_idx[L] = 0
@@ -972,6 +983,7 @@ def generate_halftone_3d_model(
         f_idx = 0 if is_monochrome else (adj_L % n_fil)
         cycle_P = min(n_cycles - 1, adj_L // (1 if is_monochrome else n_fil))
         layer_fil_idx[L] = f_idx
+        cell_arc = float(2.0 * math.pi * max(4.0, r_profile[L]) / max(1, n_columns))
 
         delta_n, flow_L = build_grid_locked_layer_displacement(
             cell_weights=cell_weights_all[cycle_P],
@@ -982,6 +994,8 @@ def generate_halftone_3d_model(
             sub_per_col=sub_per_col,
             halftone_cfg=halftone_cfg,
             is_monochrome=is_monochrome,
+            slope_mag=float(dr_dz_all[L]),
+            cell_arc_width_mm=cell_arc,
         )
         outer_r[L, :] = np.maximum(2.0, r_base[L, :] + delta_n)
         flow_grid[L, :] = flow_L
